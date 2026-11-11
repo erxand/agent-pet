@@ -1,15 +1,19 @@
 import Foundation
 
-/// What the menu bar icon's two toggles remember. Pet state commands are cleared whenever
+/// What the menu bar icon's toggles remember. Pet state commands are cleared whenever
 /// the daemon starts, so "Hide pets" keeps its own copy here to outlive a restart.
 package struct PetMenuBarSettings: Codable, Equatable {
     package static let fileName = "menu-bar.json"
 
     package var hidesPets: Bool
+    /// While pets are hidden, still let up the ones whose session needs a person: a
+    /// permission prompt or a question (`needsInput`), or `blocked`.
+    package var showsPetsNeedingYou: Bool
     package var opensAtLogin: Bool
 
-    package init(hidesPets: Bool = false, opensAtLogin: Bool = true) {
+    package init(hidesPets: Bool = false, showsPetsNeedingYou: Bool = false, opensAtLogin: Bool = true) {
         self.hidesPets = hidesPets
+        self.showsPetsNeedingYou = showsPetsNeedingYou
         self.opensAtLogin = opensAtLogin
     }
 
@@ -32,13 +36,31 @@ package struct PetMenuBarSettings: Codable, Equatable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case hidesPets, opensAtLogin
+        case hidesPets, showsPetsNeedingYou, opensAtLogin
     }
 
     package init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         hidesPets = (try? container.decodeIfPresent(Bool.self, forKey: .hidesPets)) ?? false
+        showsPetsNeedingYou = (try? container.decodeIfPresent(Bool.self, forKey: .showsPetsNeedingYou)) ?? false
         opensAtLogin = (try? container.decodeIfPresent(Bool.self, forKey: .opensAtLogin)) ?? true
+    }
+}
+
+/// Which planned pets come up while the visibility state is `hidden`: none, or with
+/// "Show pets that need you" on, only those waiting on a person.
+package enum PetHiddenFilter {
+    package static func needsYou(_ mood: PetMood) -> Bool {
+        switch mood {
+        case .needsInput, .blocked: return true
+        case .ready: return false
+        }
+    }
+
+    package static func items(_ items: [PetDisplayItem], hidden: Bool, showsPetsNeedingYou: Bool) -> [PetDisplayItem] {
+        guard hidden else { return items }
+        guard showsPetsNeedingYou else { return [] }
+        return items.filter { item in needsYou(item.mood) }
     }
 }
 

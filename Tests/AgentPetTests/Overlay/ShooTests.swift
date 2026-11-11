@@ -385,6 +385,48 @@ struct PetMenuBarSettingsTests {
         #expect(PetMenuBarSettings.load(from: file) == PetMenuBarSettings())
     }
 
+    @Test func showingPetsThatNeedYouRoundTripsAndDefaultsOff() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("menu-bar-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("{\"hidesPets\": true, \"opensAtLogin\": true}".utf8).write(to: file)
+        #expect(!PetMenuBarSettings.load(from: file).showsPetsNeedingYou)
+        let on = PetMenuBarSettings(hidesPets: true, showsPetsNeedingYou: true)
+        #expect(on.save(to: file))
+        #expect(PetMenuBarSettings.load(from: file) == on)
+    }
+
+    @Test func hiddenPetsStillComeUpWhenTheyNeedYou() {
+        func item(_ key: String, _ mood: PetMood) -> PetDisplayItem {
+            PetDisplayItem(
+                petKey: key, session: PetSession.newlyEnrolled(sessionId: key), label: key, mood: mood, message: nil,
+                bubbleCaption: nil, memberSessionIds: [key],
+                focusRequest: FocusRequest(
+                    sessionId: key, processIdentifier: nil, focusTarget: nil, group: key,
+                    agent: .claudeCode, tmuxTarget: nil, allowsClientSwitch: false
+                )
+            )
+        }
+        let items = [item("a", .ready), item("b", .needsInput), item("c", .blocked)]
+        let keys = { (shown: [PetDisplayItem]) in shown.map(\.petKey) }
+        #expect(keys(PetHiddenFilter.items(items, hidden: false, showsPetsNeedingYou: false)) == ["a", "b", "c"])
+        #expect(keys(PetHiddenFilter.items(items, hidden: false, showsPetsNeedingYou: true)) == ["a", "b", "c"])
+        #expect(keys(PetHiddenFilter.items(items, hidden: true, showsPetsNeedingYou: false)).isEmpty)
+        #expect(keys(PetHiddenFilter.items(items, hidden: true, showsPetsNeedingYou: true)) == ["b", "c"])
+    }
+
+    @MainActor @Test func theNeedYouRowIsThereOnlyWhilePetsAreHidden() {
+        let bar = PetMenuBar(
+            settings: PetMenuBarSettings(hidesPets: false),
+            hidePetsChanged: { _ in }, showsPetsNeedingYouChanged: { _ in }, opensAtLoginChanged: { _ in }
+        )
+        defer { bar.remove() }
+        #expect(!bar.showsPetsNeedingYouRowIsVisible)
+        bar.show(hidesPets: true)
+        #expect(bar.showsPetsNeedingYouRowIsVisible)
+        bar.show(hidesPets: false)
+        #expect(!bar.showsPetsNeedingYouRowIsVisible)
+    }
+
     @Test func loginStartIsOnlyTurnedOffWithTheIconOn() {
         var configuration = AgentPetConfiguration.defaults
         let off = PetMenuBarSettings(opensAtLogin: false)
