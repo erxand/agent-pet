@@ -49,7 +49,7 @@ agent-pet/
   minimized.json               written by a terminal integration: its minimized windows, see "Held by a minimized window"
   daemon.pid                   pid of the running overlay daemon
   dock-access.json             the daemon's own Accessibility state, see "The Dock as ground"
-  menu-bar.json                what the menu bar icon's two switches remember, see "The menu bar icon"
+  menu-bar.json                what the menu bar icon's switches remember, see "The menu bar icon"
   control/dock-access-ask      a request from `dock-access --ask`, consumed by the daemon
   daemon.log                   daemon stderr
   hooks.log                    one line per handled hook event
@@ -1601,12 +1601,17 @@ tag and bubble are hidden while it tumbles.
 
 ## The menu bar icon
 
-Opt in with `menuBarIcon`. The daemon shows a template icon (a pet coming up out of the ground) whose menu holds two
+Opt in with `menuBarIcon`. The daemon shows a template icon (a pet coming up out of the ground) whose menu holds
 switches, remembered in `menu-bar.json`.
 
 **Hide pets** sets the `visibility` state command to `hidden`, or clears it. Commands are cleared when the daemon
 starts, so the daemon sets it again from `menu-bar.json`. `agent-pet visibility` from a shell moves the
 switch too. The icon dims while the pets are hidden.
+
+**Show pets that need you** is a sub-setting of Hide pets: indented under it, and in the menu only while Hide pets is
+on. With it on, a hidden pet still comes up when its mood is `needsInput` (a permission prompt, a question) or
+`blocked`; a `ready` pet, a turn that only finished, stays down (`PetHiddenFilter`). It applies to every way the
+pets are hidden, `agent-pet visibility hidden` included. Off by default (`showsPetsNeedingYou` in `menu-bar.json`).
 
 **Re-open after computer restarts** runs `launchctl enable` or `disable` on `com.agent-pet.daemon`. launchd remembers
 that across restarts and leaves the running daemon alone. A disabled service cannot be started at all, so

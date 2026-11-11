@@ -174,6 +174,7 @@ final class PetOverlayController: NSObject, PetViewInteractionHandler {
         menuBar = PetMenuBar(
             settings: menuBarSettings,
             hidePetsChanged: { [weak self] hidden in self?.menuBarHidePetsChanged(hidden) },
+            showsPetsNeedingYouChanged: { [weak self] shows in self?.menuBarShowsPetsNeedingYouChanged(shows) },
             opensAtLoginChanged: { [weak self] opens in self?.menuBarOpensAtLoginChanged(opens) }
         )
     }
@@ -183,6 +184,13 @@ final class PetOverlayController: NSObject, PetViewInteractionHandler {
         menuBarSettings.save()
         setPetsHidden(hidden)
         menuBar?.show(hidesPets: hidden)
+    }
+
+    private func menuBarShowsPetsNeedingYouChanged(_ shows: Bool) {
+        menuBarSettings.showsPetsNeedingYou = shows
+        menuBarSettings.save()
+        guard hidesPets else { return }
+        applyRecords(store.list(), claudeSessions: currentClaudeSessions())
     }
 
     private func menuBarOpensAtLoginChanged(_ opens: Bool) {
@@ -424,11 +432,16 @@ final class PetOverlayController: NSObject, PetViewInteractionHandler {
         let shownPetKeys = Set(presencesBySessionId.compactMap { petKey, presence in
             presence.animator.isDiving || presence.animator.isSubmerged || presence.whirlpool != nil ? nil : petKey
         })
-        let items = hidesPets ? [] : planner.displayItems(
+        let planned = hidesPets && !menuBarSettings.showsPetsNeedingYou ? [] : planner.displayItems(
             records: records,
             claudeSessions: claudeSessions,
             now: now,
             shownPetKeys: shownPetKeys
+        )
+        let items = PetHiddenFilter.items(
+            planned,
+            hidden: hidesPets,
+            showsPetsNeedingYou: menuBarSettings.showsPetsNeedingYou
         )
         nextSettleDeadline = planner.nextSettleDeadline(records: records, now: now)
 
@@ -752,7 +765,8 @@ final class PetOverlayController: NSObject, PetViewInteractionHandler {
         refreshGround(screenFrames: screenFrames, elapsedSeconds: elapsedSeconds)
         var submergedSessionIds: [String] = []
         shoo.beginTick(
-            enabled: contracts.configuration.shiftShoos && !hidesPets && !isShuttingDown && effectiveStates.input == .on,
+            enabled: contracts.configuration.shiftShoos && (!hidesPets || menuBarSettings.showsPetsNeedingYou)
+                && !isShuttingDown && effectiveStates.input == .on,
             elapsedSeconds: elapsedSeconds
         )
         let shooStage = ShooStage(visibleFrame: screenFrames.visibleFrame) { [ground] presence, x in
