@@ -53,7 +53,8 @@ final class PetMenuBar: NSObject {
         opensAtLoginRow = PetMenuBarToggleRow(title: PetMenuBar.opensAtLoginTitle, isOn: settings.opensAtLogin, changed: opensAtLoginChanged)
         super.init()
         statusItem.button?.image = PetMenuBar.iconImage()
-        statusItem.button?.toolTip = "Agent Pet"
+        // A label, not a toolTip: macOS can leave a status item's tooltip stuck on screen.
+        statusItem.button?.setAccessibilityLabel("Agent Pet")
         let menu = NSMenu()
         let hidePetsItem = NSMenuItem()
         hidePetsItem.view = hidePetsRow
